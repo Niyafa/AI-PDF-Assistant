@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#FAF9F6">
+    <title>Conversation | AI PDF Assistant</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: Inter, "Segoe UI", Arial, sans-serif;
+            background: #FAF9F6;
+            color: #1E2326;
+            --muted: #5C6660;
+            --primary: #0F1A14;
+            --accent: #10B981;
+            --line: rgba(15, 26, 20, 0.12);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(16, 185, 129, 0.08), transparent 48%),
+                #FAF9F6;
+        }
+
+        .page {
+            width: min(100% - 40px, 900px);
+            margin: 0 auto;
+            padding: 28px 0 64px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .brand {
+            color: var(--primary);
+            font-size: 0.98rem;
+            font-weight: 650;
+            text-decoration: none;
+        }
+
+        .back-link {
+            color: var(--primary);
+            font-size: 0.9rem;
+            font-weight: 650;
+            text-underline-offset: 4px;
+        }
+
+        .back-link:hover { color: #087A54; }
+
+        h1 {
+            margin: 42px 0 8px;
+            color: var(--primary);
+            font-size: clamp(1.8rem, 5vw, 2.5rem);
+            letter-spacing: -0.045em;
+        }
+
+        .description {
+            margin: 0 0 26px;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+
+        .conversation {
+            display: grid;
+            gap: 16px;
+        }
+
+        .message {
+            padding: 22px;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: #FFFFFF;
+            box-shadow: 0 12px 35px rgba(15, 26, 20, 0.05);
+        }
+
+        .message-label {
+            margin: 0 0 10px;
+            color: var(--primary);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .message-content {
+            margin: 0;
+            color: #1E2326;
+            font-size: 1rem;
+            line-height: 1.75;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .answer-message { border-left: 4px solid var(--accent); }
+
+        .conversation-meta, .status {
+            margin: 16px 0 0;
+            color: var(--muted);
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 520px) {
+            .page { width: min(100% - 30px, 900px); padding-top: 18px; }
+            .message { padding: 18px; }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <header class="topbar">
+            <a class="brand" href="home.html">AI PDF Assistant</a>
+            <a class="back-link" href="home.html">Back to assistant</a>
+        </header>
+
+        <h1>Conversation</h1>
+        <p class="description" id="conversationDescription">Loading the selected conversation...</p>
+        <section class="conversation" id="conversation" aria-live="polite"></section>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+    </main>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+        const params = new URLSearchParams(window.location.search);
+        const guestId = params.get("guest");
+        const entryId = params.get("id");
+
+        function showConversation(entry, guest) {
+            const conversation = document.getElementById("conversation");
+            conversation.replaceChildren();
+            document.getElementById("conversationDescription").textContent = guest
+                ? "This guest conversation is available only in this browser tab."
+                : "This conversation is saved to your account.";
+
+            addMessage(conversation, "Question", entry.question, "question-message");
+            addMessage(conversation, "Answer", entry.answer, "answer-message");
+
+            const details = [];
+            if (entry.filename) details.push(`PDF: ${entry.filename}`);
+            if (entry.created_at) {
+                details.push(new Date(entry.created_at * 1000).toLocaleString());
+            }
+            document.getElementById("status").textContent = details.join(" · ");
+        }
+
+        function addMessage(container, label, content, className) {
+            const article = document.createElement("article");
+            article.className = `message ${className}`;
+
+            const heading = document.createElement("h2");
+            heading.className = "message-label";
+            heading.textContent = label;
+
+            const text = document.createElement("p");
+            text.className = "message-content";
+            text.textContent = content;
+
+            article.append(heading, text);
+            container.append(article);
+        }
+
+        async function loadConversation() {
+            if (guestId) {
+                const rawHistory = sessionStorage.getItem("pdfAssistantGuestHistory");
+                if (rawHistory) {
+                    try {
+                        const entries = JSON.parse(rawHistory);
+                        const entry = Array.isArray(entries)
+                            ? entries.find((item) => item.id === guestId)
+                            : null;
+                        if (entry) {
+                            showConversation(entry, true);
+                            return;
+                        }
+                    } catch {
+                        sessionStorage.removeItem("pdfAssistantGuestHistory");
+                    }
+                }
+                document.getElementById("conversationDescription").textContent =
+                    "This guest conversation is no longer available. Guest history is cleared when its browser tab closes.";
+                return;
+            }
+
+            if (!entryId) {
+                document.getElementById("conversationDescription").textContent =
+                    "No conversation was selected.";
+                return;
+            }
+
+            const token = localStorage.getItem("pdfAssistantToken");
+            if (!token) {
+                document.getElementById("conversationDescription").textContent =
+                    "Sign in to view this saved conversation.";
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    `${API_URL}/history/${encodeURIComponent(entryId)}`,
+                    { headers: { "Authorization": `Bearer ${token}` } }
+                );
+                const data = await response.json();
+                if (!response.ok) {
+                    document.getElementById("conversationDescription").textContent =
+                        data.detail || "Could not load this conversation.";
+                    return;
+                }
+                showConversation(data.entry, false);
+            } catch {
+                document.getElementById("conversationDescription").textContent =
+                    "Could not connect to the server. Check that the backend is running.";
+            }
+        }
+
+        loadConversation();
+    </script>
+</body>
+</html>

@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#FAF9F6">
+    <title>AI PDF Assistant</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: Inter, "Segoe UI", Arial, sans-serif;
+            background: #FAF9F6;
+            color: #1E2326;
+            font-synthesis: none;
+            text-rendering: optimizeLegibility;
+            --muted: #5C6660;
+            --primary: #0F1A14;
+            --accent: #10B981;
+            --panel: #FFFFFF;
+            --line: rgba(15, 26, 20, 0.12);
+        }
+
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(16, 185, 129, 0.08), transparent 48%),
+                radial-gradient(ellipse at 90% 15%, rgba(15, 26, 20, 0.04), transparent 42%),
+                #FAF9F6;
+        }
+
+        button, input { font: inherit; }
+
+        .page {
+            width: min(100% - 40px, 1440px);
+            margin: 0 auto;
+            padding: 24px 0 64px;
+            animation: arrive 700ms ease both;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--primary);
+            font-size: 0.98rem;
+            font-weight: 650;
+            letter-spacing: -0.02em;
+            text-decoration: none;
+        }
+
+        .brand-mark {
+            display: grid;
+            width: 40px;
+            height: 46px;
+            place-items: center;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            border-radius: 11px;
+            background: linear-gradient(145deg, #fff, #F0F7F2);
+            color: var(--primary);
+        }
+
+        .brand-mark svg { width: 23px; height: 23px; }
+
+        .account-controls { display: flex; align-items: center; }
+
+        .account-link, .sign-out-button {
+            display: inline-flex;
+            min-height: 40px;
+            align-items: center;
+            justify-content: center;
+            padding: 0 16px;
+            border: 1px solid rgba(15, 26, 20, 0.16);
+            border-radius: 10px;
+            background: #FFFFFF;
+            color: var(--primary);
+            font-size: 0.88rem;
+            font-weight: 650;
+            text-decoration: none;
+            transition: background 160ms ease, border-color 160ms ease;
+        }
+
+        .sign-out-button { cursor: pointer; }
+
+        .account-link:hover, .sign-out-button:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #FFFFFF;
+        }
+
+        .account-link:focus-visible, .sign-out-button:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+        }
+
+        .intro {
+            max-width: 720px;
+            margin: 34px auto 38px;
+            text-align: center;
+        }
+
+        .eyebrow {
+            margin: 0 0 14px;
+            color: var(--primary);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(2.2rem, 6vw, 3.65rem);
+            line-height: 1.08;
+            letter-spacing: -0.055em;
+        }
+
+        .intro-copy {
+            max-width: 510px;
+            margin: 18px auto 0;
+            color: var(--muted);
+            font-size: 1rem;
+            line-height: 1.7;
+        }
+
+        .main-content { min-width: 0; }
+
+        .content-layout {
+            display: grid;
+            grid-template-columns: minmax(230px, 280px) minmax(0, 1fr);
+            gap: 28px;
+            align-items: start;
+            margin-top: 24px;
+        }
+
+        .history-sidebar {
+            position: sticky;
+            top: 24px;
+            height: calc(100vh - 48px);
+            min-width: 0;
+            padding: 21px;
+            overflow-y: auto;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            background: var(--panel);
+            box-shadow: 0 18px 55px rgba(15, 26, 20, 0.07);
+          
+        }
+
+        .history-heading {
+            margin: 0 0 8px;
+            color: var(--primary);
+            font-size: 1rem;
+        }
+
+        .history-note, .history-empty {
+            margin: 0 0 14px;
+            color: var(--muted);
+            font-size: 0.8rem;
+            line-height: 1.5;
+        }
+
+        .history-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .history-entry {
+            min-width: 0;
+            display: block;
+            padding: 12px;
+            border: 1px solid var(--line);
+            border-radius: 11px;
+            background: #FFFFFF;
+            color: var(--primary);
+            text-decoration: none;
+            transition: border-color 150ms ease, background 150ms ease;
+        }
+
+        .history-entry:hover {
+            border-color: var(--accent);
+            background: #F0F7F2;
+        }
+
+        .history-entry:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .history-question {
+            margin: 0;
+            color: inherit;
+            font-size: 0.84rem;
+            font-weight: 650;
+            overflow-wrap: anywhere;
+        }
+
+        .site-footer {
+            margin-top: 40px;
+            padding-top: 17px;
+            border-top: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 0.78rem;
+            line-height: 1.5;
+            text-align: center;
+        }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 18px;
+            align-items: start;
+        }
+
+        .panel {
+            min-width: 0;
+            padding: 25px;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            background: var(--panel);
+            box-shadow: 0 18px 55px rgba(15, 26, 20, 0.07);
+        }
+
+        .upload-panel {
+         /*   display: flex;*/
+            flex-direction: column;
+        }
+
+        .panel-heading {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .panel-icon {
+            display: grid;
+            flex: 0 0 42px;
+            width: 42px;
+            height: 42px;
+            place-items: center;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            border-radius: 12px;
+            background: rgba(16, 185, 129, 0.08);
+            color: var(--primary);
+        }
+
+        .panel-icon svg { width: 20px; height: 20px; }
+
+        h2 {
+            margin: 1px 0 5px;
+            font-size: 1.04rem;
+            font-weight: 650;
+            letter-spacing: -0.02em;
+        }
+
+        .panel-hint {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.86rem;
+            line-height: 1.5;
+        }
+
+        .file-picker {
+            width: 100%;
+            margin: 0 0 16px;
+            padding: 14px;
+            border: 1px dashed rgba(15, 26, 20, 0.25);
+            border-radius: 12px;
+            background: #FFFFFF;
+            color: var(--muted);
+            font-size: 0.84rem;
+        }
+
+        .file-picker::file-selector-button {
+            margin-right: 12px;
+            padding: 8px 11px;
+            border: 1px solid rgba(15, 26, 20, 0.14);
+            border-radius: 8px;
+            background: #F0F7F2;
+            color: var(--primary);
+            cursor: pointer;
+        }
+
+        .file-picker::file-selector-button:hover { background: #E3F4EB; }
+
+        .primary-button {
+            display: inline-flex;
+            min-height: 43px;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            padding: 0 17px;
+            border: 0;
+            border-radius: 10px;
+            background: var(--primary);
+            color: #fff;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 160ms ease, transform 160ms ease;
+        }
+
+        .primary-button:hover {
+            transform: translateY(-1px);
+            background: #19382B;
+        }
+
+        .primary-button:focus-visible,
+        .file-picker:focus-visible,
+        .question-input:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+        }
+
+        .primary-button svg { width: 17px; height: 17px; }
+
+        #uploadStatus {
+            min-height: 1.4em;
+            margin: 14px 0 0;
+            color: #5C6660;
+            font-size: 0.84rem;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+
+        .qa-panel {display: flex;
+            flex-direction: column;
+            gap:25px; }
+
+        .question-row {
+            display: flex;
+            gap: 10px;
+            margin: 0 0 20px;
+        }
+
+        .question-input {
+            width: 100%;
+            min-width: 0;
+            min-height: 43px;
+            padding: 0 13px;
+            border: 1px solid rgba(15, 26, 20, 0.18);
+            border-radius: 10px;
+            background: #FFFFFF;
+            color: #1E2326;
+            font-size: 0.88rem;
+        }
+
+        .question-input::placeholder { color: #69736D; }
+
+        .answer-label {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin: 0 0 10px;
+            color: var(--primary);
+            font-size: 1rem;
+            font-weight: 650;
+        }
+
+       /* .answer-label svg { width: 17px; height: 17px; color: var(--accent); }
+*/
+        #response {
+            flex: 1;
+            min-height: 112px;
+            padding: 15px;
+            border: 1px solid rgba(16, 185, 129, 0.16);
+            border-radius: 11px;
+            background: rgba(240, 247, 242, 0.75);
+            color: #1E2326;
+            font-size: 0.9rem;
+            line-height: 1.7;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        @keyframes arrive {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @media (max-width: 700px) {
+            .page {
+                width: min(100% - 32px, 620px);
+                padding-top: 20px;
+            }
+            .content-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 18px; }
+            .intro { margin: 30px auto 0; }
+            .history-sidebar { position: static; height: auto; max-height: 420px; }
+            .panel { padding: 21px; }
+        }
+
+        @media (max-width: 420px) {
+            .account-link, .sign-out-button { min-height: 38px; padding: 0 10px; font-size: 0.8rem; }
+            .question-row { flex-direction: column; }
+            .question-row .primary-button { width: 100%; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <header class="topbar">
+            <a class="brand" href="index.html" aria-label="AI PDF Assistant home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/>
+                        <path d="M14 3.75v4h4M8.5 12h6M8.5 15.5h6"/>
+                    </svg>
+                </span>
+                <span>AI PDF Assistant</span>
+            </a>
+            <div class="account-controls">
+                <a class="account-link" id="signInLink" href="signin.html">Sign in</a>
+                <button class="sign-out-button" id="signOutButton" type="button" onclick="signOut()" hidden>Sign out</button>
+            </div>
+        </header>
+
+        <div class="content-layout">
+            <aside class="history-sidebar" aria-labelledby="historyHeading">
+                <h2 class="history-heading" id="historyHeading">Chat history</h2>
+                <p class="history-note" id="historyNote"></p>
+                <div class="history-list" id="historyList" aria-live="polite"></div>
+            </aside>
+
+            <div class="main-content">
+                <section class="intro" aria-labelledby="pageTitle">
+                    <p class="eyebrow">Ask. Understand. Keep moving.</p>
+                    <h1 id="pageTitle">Make your PDF<br>make sense.</h1>
+                    <p class="intro-copy" id="introCopy">Add a document and ask questions as a guest. Sign in to save your chat history.</p>
+                </section>
+                <section class="workspace" aria-label="PDF assistant">
+            <section class="panel upload-panel" aria-labelledby="uploadTitle">
+                <div class="panel-heading">
+                    <span class="panel-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/>
+                            <path d="M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 id="uploadTitle">Start with a PDF</h2>
+                        <p class="panel-hint">Choose a document to give your assistant context.</p>
+                    </div>
+                </div>
+
+                <input class="file-picker" type="file" id="pdfFileInput" accept=".pdf,application/pdf" aria-label="Choose a PDF file">
+                <button class="primary-button" type="button" onclick="uploadPDF()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/>
+                        <path d="M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3"/>
+                    </svg>
+                    Upload PDF
+                </button>
+                <p id="uploadStatus" role="status" aria-live="polite"></p>
+            </section>
+
+            <section class="panel qa-panel" aria-labelledby="questionTitle">
+                <div class="panel-heading">
+                    <span class="panel-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 5.75A2.75 2.75 0 0 1 6.75 3h10.5A2.75 2.75 0 0 1 20 5.75v8.5A2.75 2.75 0 0 1 17.25 17H10l-5 4v-5.3A2.7 2.7 0 0 1 4 13.5Z"/>
+                            <path d="M8 8h8M8 12h5"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 id="questionTitle">What would you like to know?</h2>
+                        <p class="panel-hint">Ask a question about the document you uploaded.</p>
+                    </div>
+                </div>
+
+                <div class="question-row">
+                    <input class="question-input" type="text" id="questionInput" placeholder="e.g. What are the key points?" aria-label="Question about the PDF">
+                    <button class="primary-button" type="button" onclick="askQuestion()">
+                        Ask
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 12h14m-6-6 6 6-6 6"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <h2 class="answer-label">
+                    <!--svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z"/>
+                        <path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/>
+                    </svg-->
+                    Answer
+                </h2>
+                <div id="response" role="status" aria-live="polite">Your answer will appear here. Upload a PDF to get started.</div>
+            </section>
+                </section>
+            </div>
+        </div>
+        <footer class="site-footer">
+            <p>AI PDF Assistant · A little clarity, one page at a time.</p>
+        </footer>
+    </main>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+        const AUTH_TOKEN_KEY = "pdfAssistantToken";
+        const GUEST_SESSION_KEY = "pdfAssistantGuestSession";
+        let authToken = localStorage.getItem(AUTH_TOKEN_KEY);
+        let guestSession = sessionStorage.getItem(GUEST_SESSION_KEY);
+        let uploadedFilename = "";
+        let chatEntries = [];
+
+        if (authToken) {
+            document.getElementById("signInLink").hidden = true;
+            document.getElementById("signOutButton").hidden = false;
+            loadCurrentUser();
+        } else {
+            initializeGuest();
+        }
+
+        function initializeGuest() {
+            if (!guestSession) {
+                guestSession = crypto.randomUUID();
+                sessionStorage.setItem(GUEST_SESSION_KEY, guestSession);
+            }
+            document.getElementById("signInLink").hidden = false;
+            document.getElementById("signOutButton").hidden = true;
+            document.getElementById("introCopy").textContent =
+                "Add a document and ask questions as a guest. Sign in to save your chat history.";
+            document.getElementById("historyNote").textContent =
+                "Guest chat stays in this tab only. Sign in or create an account to save future chats.";
+            const guestHistory = sessionStorage.getItem("pdfAssistantGuestHistory");
+            if (guestHistory) {
+                try {
+                    const savedEntries = JSON.parse(guestHistory);
+                    if (Array.isArray(savedEntries)) chatEntries = savedEntries;
+                } catch {
+                    sessionStorage.removeItem("pdfAssistantGuestHistory");
+                    document.getElementById("historyNote").textContent =
+                        "Guest history could not be restored. New questions will appear here for this tab.";
+                }
+            }
+            renderHistory();
+        }
+
+        function requestHeaders(extraHeaders) {
+            const headers = { ...extraHeaders };
+            if (authToken) {
+                headers.Authorization = `Bearer ${authToken}`;
+            } else {
+                headers["X-Guest-Session"] = guestSession;
+            }
+            return headers;
+        }
+
+        function expireSession() {
+            localStorage.removeItem(AUTH_TOKEN_KEY);
+            sessionStorage.removeItem(GUEST_SESSION_KEY);
+            window.location.replace("home.html");
+        }
+
+        async function loadCurrentUser() {
+            try {
+                const response = await fetch(`${API_URL}/auth/me`, {
+                    headers: requestHeaders()
+                });
+                const data = await response.json();
+
+                if (response.status === 401) {
+                    expireSession();
+                    return;
+                }
+                if (!response.ok) {
+                    throw new Error(data.detail || "Could not verify your account.");
+                }
+                document.getElementById("introCopy").textContent =
+                    `Welcome, ${data.user.name}!. Upload a PDF and ask any question..`;
+                document.getElementById("signInLink").hidden = true;
+                document.getElementById("signOutButton").hidden = false;
+                document.getElementById("historyNote").textContent =
+                    "Your questions and answers are saved to your account.";
+                await loadSavedHistory();
+            } catch {
+                document.getElementById("uploadStatus").innerText =
+                    "Could not load your account. Check that the backend is running.";
+            }
+        }
+
+        async function loadSavedHistory() {
+            const response = await fetch(`${API_URL}/history`, {
+                headers: requestHeaders()
+            });
+            const data = await response.json();
+            if (response.status === 401) {
+                expireSession();
+                return;
+            }
+            if (!response.ok) {
+                throw new Error(data.detail || "Could not load chat history.");
+            }
+            chatEntries = data.history;
+            if (chatEntries.length > 0) {
+                const latest = chatEntries[chatEntries.length - 1];
+                uploadedFilename = latest.filename;
+                document.getElementById("uploadStatus").textContent =
+                    `Restored ${chatEntries.length} saved question(s). Upload a PDF again to continue chatting.`;
+            }
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const list = document.getElementById("historyList");
+            list.replaceChildren();
+
+            if (chatEntries.length === 0) {
+                const empty = document.createElement("p");
+                empty.className = "history-empty";
+                empty.textContent = "Your questions and answers will appear here.";
+                list.append(empty);
+                return;
+            }
+
+            for (const entry of chatEntries.slice(-100)) {
+                const card = document.createElement("a");
+                card.className = "history-entry";
+                card.href = authToken
+                    ? `chat.html?id=${encodeURIComponent(entry.id)}`
+                    : `chat.html?guest=${encodeURIComponent(entry.id)}`;
+                const question = document.createElement("span");
+                question.className = "history-question";
+                question.textContent = entry.question;
+                card.append(question);
+                list.append(card);
+            }
+        }
+
+        async function signOut() {
+            try {
+                await fetch(`${API_URL}/auth/logout`, {
+                    method: "POST",
+                    headers: requestHeaders()
+                });
+            } catch {
+                document.getElementById("uploadStatus").innerText =
+                    "Could not reach the server; signing out on this device.";
+            }
+            expireSession();
+        }
+
+        async function uploadPDF() {
+            const fileInput = document.getElementById('pdfFileInput');
+            const status = document.getElementById('uploadStatus');
+
+            if (!fileInput.files[0]) {
+                alert("Please select a PDF file first.");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            status.innerText = "Uploading and processing...";
+
+            try {
+                const res = await fetch(`${API_URL}/upload`, {
+                    method: "POST",
+                    headers: requestHeaders(),
+                    body: formData
+                });
+                const data = await res.json();
+
+                if (res.status === 401) {
+                    if (authToken) expireSession();
+                    else status.innerText = data.detail || "Guest session expired. Refresh the page.";
+                    return;
+                }
+                
+                if (res.ok) {
+                    uploadedFilename = data.filename;
+                    status.innerText = `Uploaded: ${data.filename} (${data.total_characters} characters indexed)`;
+                } else {
+                    status.innerText = `Error: ${data.detail}`;
+                }
+            } catch (err) {
+                status.innerText = "Failed to connect to backend.";
+            }
+        }
+
+        async function askQuestion() {
+            const questionInput = document.getElementById('questionInput');
+            const responseDiv = document.getElementById('response');
+            const question = questionInput.value.trim();
+
+            if (!question) {
+                alert("Please enter a question.");
+                return;
+            }
+
+            responseDiv.innerText = "Thinking...";
+
+            try {
+                const res = await fetch(`${API_URL}/query`, {
+                    method: "POST",
+                    headers: requestHeaders({
+                        "Content-Type": "application/json",
+                    }),
+                    body: JSON.stringify({ question: question })
+                });
+                const body = await res.text();
+                let data;
+                try {
+                    data = JSON.parse(body);
+                } catch {
+                    data = null;
+                }
+
+                if (res.status === 401) {
+                    if (authToken) expireSession();
+                    else responseDiv.innerText = data?.detail || "Guest session expired. Refresh the page.";
+                    return;
+                }
+
+                if (res.ok) {
+                    responseDiv.innerText = data?.answer || "The backend returned an unexpected response.";
+                    if (data?.answer) {
+                        chatEntries.push({
+                            id: authToken ? data.history_id : crypto.randomUUID(),
+                            question: question,
+                            answer: data.answer,
+                            filename: uploadedFilename,
+                            created_at: Math.floor(Date.now() / 1000)
+                        });
+                        if (!authToken) {
+                            sessionStorage.setItem(
+                                "pdfAssistantGuestHistory",
+                                JSON.stringify(chatEntries)
+                            );
+                        }
+                        renderHistory();
+                    }
+                } else {
+                    responseDiv.innerText = `Error: ${data?.detail || body || res.statusText}`;
+                }
+            } catch (err) {
+                responseDiv.innerText = "Failed to connect to backend.";
+            }
+        }
+    </script>
+</body>
+</html>

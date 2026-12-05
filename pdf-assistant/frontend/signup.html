@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#FAF9F6">
+    <title>Sign up | AI PDF Assistant</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: Inter, "Segoe UI", Arial, sans-serif;
+            background: #FAF9F6;
+            color: #1E2326;
+            --forest: #0F1A14;
+            --emerald: #10B981;
+            --muted: #5C6660;
+        }
+        * { box-sizing: border-box; }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: radial-gradient(ellipse at 50% 25%, rgba(16, 185, 129, 0.08), transparent 48%), #FAF9F6;
+        }
+        .card {
+            width: min(100%, 440px);
+            padding: 36px;
+            border: 1px solid rgba(15, 26, 20, 0.12);
+            border-radius: 18px;
+            background: #FFFFFF;
+            box-shadow: 0 18px 55px rgba(15, 26, 20, 0.07);
+        }
+        .eyebrow {
+            margin: 0 0 10px;
+            color: var(--forest);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            text-align: center;
+            text-transform: uppercase;
+        }
+        h1 {
+            margin: 0;
+            color: var(--forest);
+            font-size: 2rem;
+            letter-spacing: -0.04em;
+            text-align: center;
+        }
+        .intro {
+            margin: 12px 0 26px;
+            color: var(--muted);
+            line-height: 1.6;
+            text-align: center;
+        }
+        .field { margin-bottom: 17px; }
+        label {
+            display: block;
+            margin-bottom: 7px;
+            color: var(--forest);
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        input {
+            width: 100%;
+            min-height: 46px;
+            padding: 0 13px;
+            border: 1px solid rgba(15, 26, 20, 0.18);
+            border-radius: 9px;
+            background: #FFFFFF;
+            color: #1E2326;
+            font: inherit;
+        }
+        input:focus-visible { outline: 2px solid var(--emerald); outline-offset: 2px; }
+        button {
+            width: 100%;
+            min-height: 46px;
+            margin-top: 5px;
+            border: 0;
+            border-radius: 9px;
+            background: var(--forest);
+            color: #FFFFFF;
+            font: inherit;
+            font-weight: 650;
+            cursor: pointer;
+        }
+        button:hover { background: #19382B; }
+        .notice {
+            margin: 14px 0 0;
+            color: var(--muted);
+            font-size: 0.88rem;
+            line-height: 1.5;
+            text-align: center;
+        }
+        .switch, .back { color: var(--forest); font-weight: 650; text-underline-offset: 4px; }
+        .switch:hover, .back:hover { color: #087A54; }
+        .switch-copy, .back-copy { color: var(--muted); font-size: 0.9rem; text-align: center; }
+        .switch-copy { margin: 22px 0 0; }
+        .back-copy { margin: 18px 0 0; }
+        @media (max-width: 480px) { .card { padding: 28px 22px; } }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <p class="eyebrow">AI PDF Assistant</p>
+        <h1>Create your account</h1>
+        <p class="intro">Register to get started with your account.</p>
+        <form id="signupForm">
+            <div class="field">
+                <label for="name">Name</label>
+                <input id="name" name="name" type="text" autocomplete="name" required>
+            </div>
+            <div class="field">
+                <label for="email">Email address</label>
+                <input id="email" name="email" type="email" autocomplete="email" required>
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+            </div>
+            <button type="submit">Create account</button>
+            <p class="notice" id="formNotice" role="status" aria-live="polite"></p>
+        </form>
+        <p class="switch-copy">Already have an account? <a class="switch" href="signin.html">Sign in</a></p>
+        <p class="back-copy"><a class="back" href="home.html">Back to the assistant</a></p>
+    </main>
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+
+        document.getElementById("signupForm").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const notice = document.getElementById("formNotice");
+            const submitButton = form.querySelector("button[type='submit']");
+            notice.textContent = "Creating your account...";
+            submitButton.disabled = true;
+
+            try {
+                const response = await fetch(`${API_URL}/auth/register`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        name: form.elements.name.value,
+                        email: form.elements.email.value,
+                        password: form.elements.password.value
+                    })
+                });
+                const data = await response.json();
+
+                if (!response.ok) {
+                    notice.textContent = data.detail || "Could not create your account.";
+                    return;
+                }
+
+                localStorage.setItem("pdfAssistantToken", data.access_token);
+                window.location.replace("home.html");
+            } catch {
+                notice.textContent = "Unable to connect to the server. Please try again.";
+            } finally {
+                submitButton.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
