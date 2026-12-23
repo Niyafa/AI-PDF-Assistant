@@ -103,25 +103,3 @@ Then open `http://127.0.0.1:5500/index.html`.
 5. Review the generated answer.
 
 Signed-in users can access their saved chat history from the account interface.
-
-## Project structure
-
-```text
-pdf-assistant/
-  backend/
-    main.py           # FastAPI application and authentication
-    pdf_service.py    # Optional PDF processing helpers
-    tests/            # Backend tests
-  frontend/
-    index.html        # Welcome screen
-    home.html         # PDF upload and chat interface
-    signin.html       # Sign-in page
-    signup.html       # Account registration page
-```
-
-## Troubleshooting
-
-- **CORS or connection error:** Confirm the backend is running on port `8000` and the frontend is served from `localhost:5500` or `127.0.0.1:5500`.
-- **Gemini API error:** Confirm `GOOGLE_API_KEY` is set in `backend/.env` and that the key is valid.
-- **Port already in use:** Stop the process using the port or change the port in both the `uvicorn` command and frontend API configuration.
-- **Account database reset:** Delete `backend/auth.sqlite3` only when you intentionally want to remove local users and chat history.
